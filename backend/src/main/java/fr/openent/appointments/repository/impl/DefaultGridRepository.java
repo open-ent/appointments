@@ -380,7 +380,7 @@ public class DefaultGridRepository implements GridRepository {
 
         // Explicit casts required for typed columns (date, timestamp, interval, enum)
         String query = "INSERT INTO " + DB_GRID_TABLE + " (" + String.join(", ", sqlColumns) + ") " +
-                "VALUES (?, ?, ?, ?::date, ?::date, ?::timestamp, ?::timestamp, ?, ?::interval, ?, ?, ?, ?, ?, ?, ?::appointments.g_state) RETURNING *";
+                "VALUES (?, ?, ?, ?::date, ?::date, ?::timestamp, ?::timestamp, ?, ?::interval, ?, ?, ?, ?, ?, ?::appointments.g_state) RETURNING *";
 
         GridState state = grid.getEndDate().isBefore(ChronoLocalDate.from(ZonedDateTime.now(ZoneId.of(FRENCH_TIME_ZONE)))) ? CLOSED : OPEN;
 

@@ -63,6 +63,38 @@ public class DefaultGridRepositoryTest {
         this.gridRepository = new DefaultGridRepository(new RepositoryFactory(sql, neo4j));
     }
 
+    // Régression : la requête d'insertion d'une grille avait un « ? » de trop (16 pour 15 colonnes),
+    // ce qui faisait échouer toute création avec « Pas de valeur spécifiée pour le paramètre 16 ».
+    @Test
+    public void testInsertGridNombreDeMarqueursEgalAuNombreDeParametres(TestContext ctx) throws Exception {
+        io.vertx.core.json.JsonObject json = new io.vertx.core.json.JsonObject()
+                .put(NAME, TEST_GRID_NAME)
+                .put(CAMEL_BEGIN_DATE, "2030-01-01")
+                .put(CAMEL_END_DATE, "2030-01-31")
+                .put(COLOR, TEST_COLOR)
+                .put(CAMEL_STRUCTURE_ID, TEST_STRUCTURE_ID)
+                .put(DURATION, "00:15")
+                .put(PERIODICITY, 1);
+        GridPayload payload = new GridPayload(json);
+
+        final boolean[] appele = {false};
+        doAnswer((Answer<Void>) invocation -> {
+            String query = invocation.getArgument(0);
+            JsonArray params = invocation.getArgument(1);
+            if (query.startsWith("INSERT INTO " + DB_GRID_TABLE)) {
+                appele[0] = true;
+                // Partie après VALUES : on compte les marqueurs de paramètres.
+                String valeurs = query.substring(query.indexOf("VALUES"));
+                long marqueurs = valeurs.chars().filter(c -> c == '?').count();
+                ctx.assertEquals((long) params.size(), marqueurs);
+            }
+            return null;
+        }).when(sql).prepared(anyString(), any(JsonArray.class), any(Handler.class));
+
+        Whitebox.invokeMethod(gridRepository, "insert", payload, TEST_USER_ID);
+        ctx.assertTrue(appele[0]);
+    }
+
     @Test
     public void testGetGridsWithUserIdOnly(TestContext ctx) throws Exception {
         String expectedQuery = "SELECT * FROM " + SqlTables.DB_GRID_TABLE +
@@ -185,7 +217,7 @@ public class DefaultGridRepositoryTest {
                 COLOR, DURATION, PERIODICITY, VIDEO_CALL_LINK, PLACE, DOCUMENTS_IDS, PUBLIC_COMMENT, STATE);
 
         String expectedQuery = "INSERT INTO "+ DB_GRID_TABLE + " (" + String.join(", ", sqlColumns) + ") " +
-                "VALUES (?, ?, ?, ?::date, ?::date, ?::timestamp, ?::timestamp, ?, ?::interval, ?, ?, ?, ?, ?, ?, ?::appointments.g_state) RETURNING *";
+                "VALUES (?, ?, ?, ?::date, ?::date, ?::timestamp, ?::timestamp, ?, ?::interval, ?, ?, ?, ?, ?, ?::appointments.g_state) RETURNING *";
 
         String frenchNow = ZonedDateTime.now(ZoneId.of(FRENCH_TIME_ZONE))
                 .format(DateTimeFormatter.ofPattern(DATE_TIME_FORMAT_2));
